@@ -12,8 +12,7 @@ frontend/
 │   │   ├── Badge.jsx
 │   │   └── index.js           # Component exports
 │   ├── pages/                 # Full-page components
-│   │   ├── LoginPage.jsx
-│   │   └── DashboardPage.jsx
+│   │   └── .gitkeep           # Page components currently live in App.jsx
 │   ├── services/              # API calls
 │   │   └── api.js             # All backend endpoints
 │   ├── hooks/                 # Custom React hooks
@@ -37,7 +36,7 @@ frontend/
 
 ### Install Dependencies
 ```bash
-npm install
+npm ci
 ```
 
 ### Development
@@ -54,21 +53,21 @@ npm run build
 ## 📚 File Descriptions
 
 ### `/src/services/api.js`
-Centralized API communication. All backend calls go through here.
+Shared API configuration and JSON request handling.
 ```javascript
-import { getStudents, sendSingleEmail } from "@/services/api";
+import { getStudents, sendSingleEmail } from "./services/api";
 ```
 
 ### `/src/utils/constants.js`
 Configuration and constants.
 ```javascript
-import { EMAIL_TYPES, STATUS_COLORS } from "@/utils/constants";
+import { EMAIL_TYPES, STATUS_COLORS } from "./utils/constants";
 ```
 
 ### `/src/utils/helpers.js`
 Reusable utility functions.
 ```javascript
-import { formatDate, truncate } from "@/utils/helpers";
+import { formatDate, truncate } from "./utils/helpers";
 ```
 
 ### `/src/hooks/useAuth.js`
@@ -80,7 +79,7 @@ const { user, login, logout } = useAuth();
 ### `/src/hooks/useWebSocket.js`
 Real-time WebSocket notifications.
 ```javascript
-const { connect } = useWebSocket(onMessage);
+const status = useWebSocket(isLoggedIn, onMessage);
 ```
 
 ### `/src/components/Badge.jsx`
@@ -110,7 +109,7 @@ await login("admin", "password");
 
 ### Fetch Students
 ```javascript
-import { getStudents } from "@/services/api";
+import { getStudents } from "./services/api";
 
 const students = await getStudents();
 ```

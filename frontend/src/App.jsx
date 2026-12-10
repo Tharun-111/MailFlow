@@ -1,43 +1,9 @@
 // App.jsx — Email Automation System — Main Application
 import { useState, useEffect, useRef, useCallback } from "react";
 
-// ─── API Base ─────────────────────────────────────────────────────────────
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8000/ws";
-
-const fetchJSON = async (url, opts = {}) => {
-  const token = localStorage.getItem("token");
-  const res = await fetch(`${API}${url}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...opts.headers,
-    },
-    ...opts,
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-};
-
-// ─── Email Types ──────────────────────────────────────────────────────────
-const EMAIL_TYPES = [
-  { value: "review_feedback", label: "Review Feedback", icon: "📋", color: "#6366f1" },
-  { value: "weekly_schedule", label: "Weekly Schedule", icon: "📅", color: "#0ea5e9" },
-  { value: "offer_letter",    label: "Offer Letter",    icon: "📄", color: "#10b981", hasPdf: true },
-  { value: "certificate",     label: "Certificate",     icon: "🏆", color: "#f59e0b", hasPdf: true },
-  { value: "first_review",    label: "First Review",    icon: "🔍", color: "#8b5cf6" },
-  { value: "task_allocation", label: "Task Allocation", icon: "📌", color: "#f97316", hasPdf: true },
-  { value: "review_reminder", label: "Review Reminder", icon: "⏰", color: "#ec4899" },
-  { value: "hold",            label: "Hold Mail",       icon: "⏸️", color: "#6b7280" },
-];
-
-const STATUS_COLORS = {
-  active:    "#10b981",
-  on_hold:   "#f59e0b",
-  selected:  "#6366f1",
-  rejected:  "#ef4444",
-  completed: "#0ea5e9",
-};
+import { API, fetchJSON } from "./services/api";
+import { EMAIL_TYPES, STATUS_COLORS } from "./utils/constants";
+import { useWebSocket } from "./hooks/useWebSocket";
 
 // ─── Shared UI Components ─────────────────────────────────────────────────
 const Badge = ({ children, color = "#6366f1" }) => (
@@ -1026,9 +992,7 @@ const LoginPage = ({ onLogin }) => {
         </form>
 
         <div style={{ marginTop: "24px", padding: "12px", background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "8px", fontSize: "12px", color: "#166534" }}>
-          <p style={{ margin: "0 0 4px", fontWeight: 600 }}>Demo Credentials</p>
-          <p style={{ margin: 0 }}>Username: <strong>admin</strong></p>
-          <p style={{ margin: 0 }}>Password: <strong>admin123</strong></p>
+          Sign in with the administrator account configured during setup.
         </div>
       </div>
     </div>
@@ -1040,8 +1004,13 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"));
   const [page, setPage] = useState("dashboard");
   const [notifications, setNotifications] = useState(0);
-  const [wsStatus, setWsStatus] = useState("connecting");
-  const wsRef = useRef(null);
+  const wsStatus = useWebSocket(isLoggedIn, (data) => {
+    if (!data.success) setNotifications((count) => count + 1);
+    toast(
+      `${data.success ? "✓" : "✗"} ${data.email_type} → ${data.student_name}`,
+      data.success ? "success" : "error"
+    );
+  });
 
   if (!isLoggedIn) {
     return (
@@ -1051,31 +1020,6 @@ export default function App() {
       </>
     );
   }
-
-  // WebSocket for real-time notifications
-  useEffect(() => {
-    const connect = () => {
-      try {
-        const ws = new WebSocket(`${WS_URL}/notifications/`);
-        ws.onopen = () => setWsStatus("connected");
-        ws.onmessage = (e) => {
-          const data = JSON.parse(e.data);
-          if (!data.success) setNotifications(n => n + 1);
-          toast(
-            `${data.success ? "✓" : "✗"} ${data.email_type} → ${data.student_name}`,
-            data.success ? "success" : "error"
-          );
-        };
-        ws.onclose = () => { setWsStatus("disconnected"); setTimeout(connect, 5000); };
-        ws.onerror = () => setWsStatus("error");
-        wsRef.current = ws;
-      } catch (e) {
-        setWsStatus("error");
-      }
-    };
-    connect();
-    return () => wsRef.current?.close();
-  }, []);
 
   const PAGES_MAP = {
     dashboard: DashboardPage,
@@ -1089,7 +1033,6 @@ export default function App() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     setIsLoggedIn(false);
-    wsRef.current?.close();
     toast("✓ Logged out");
   };
 

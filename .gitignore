@@ -73,3 +73,10 @@ celerybeat-schedule
 # Frontend build
 frontend/dist/
 frontend/node_modules/
+
+# Isolated MailFlow demo data
+/backend/db.demo.sqlite3*
+/backend/demo_media/
+
+# Local npm cache override
+.npm-cache/

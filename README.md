@@ -1,6 +1,6 @@
 # MailFlow — AI-Powered Email Automation System
 
-A production-ready, full-stack email automation platform built for managing student/candidate communications with AI features, PDF generation, real-time tracking, and scheduled sending.
+A full-stack email automation project for student and candidate communications, with template previews, PDF generation, real-time tracking, and scheduled tasks.
 
 ---
 
@@ -21,73 +21,69 @@ email-automation/
 │   ├── logs/                    # EmailLog model, analytics, CSV export
 │   └── requirements.txt
 ├── frontend/                    # React 18 + Vite
-│   └── src/App.jsx              # Complete admin dashboard (single file)
+│   ├── src/App.jsx              # Admin dashboard
+│   ├── src/services/api.js      # Shared API client
+│   └── src/utils/constants.js   # Shared UI and WebSocket settings
 ├── docker-compose.yml           # Full stack deployment
 └── .env.example                 # Environment variables template
 ```
 
 ---
 
-## ⚡ Quick Start (Local Development)
+## Local demo (no credentials or external services)
 
-### 1. Prerequisites
-- Python 3.11+
-- Node.js 20+
-- PostgreSQL 15+
-- Redis 7+
+Use Python 3.11 or 3.12 and Node.js 20+. The demo uses an isolated SQLite
+database and a terminal-only email backend. You do not need PostgreSQL,
+Redis, SMTP credentials, or an AI API key. Do not use real student data.
 
-### 2. Backend Setup
+From the repository root, set up the backend:
 
 ```bash
-# Clone and enter project
-cd email-automation/backend
+python -m venv .venv
+source .venv/bin/activate   # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
+cd backend
+```
 
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
+With that environment active, run:
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Copy and configure environment
-cp ../.env.example ../.env
-# Edit .env with your DB credentials and email settings
-
-# Run database migrations
+```bash
+export DJANGO_SETTINGS_MODULE=core.demo_settings
+# PowerShell equivalent: $env:DJANGO_SETTINGS_MODULE = 'core.demo_settings'
 python manage.py migrate
-
-# Seed default email templates (all 8 types)
 python manage.py seed_templates
-
-# Create superuser for admin
 python manage.py createsuperuser
-
-# Start Django server
-python manage.py runserver
+daphne -b 127.0.0.1 -p 8000 core.asgi:application
 ```
 
-### 3. Start Celery (in separate terminals)
+In a second terminal, open the frontend:
 
 ```bash
-# Worker — processes email sending tasks
-celery -A core worker -l info
-
-# Beat — runs scheduled jobs (weekly emails, reminders, retries)
-celery -A core beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
-```
-
-### 4. Frontend Setup
-
-```bash
-cd email-automation/frontend
-npm install
+cd frontend
+npm ci
 npm run dev
-# Visit http://localhost:3000
 ```
+
+Open **http://localhost:3000** and sign in with your local superuser. Add a
+test student such as `asha@example.invalid`, preview a template, then try
+sending a single test message. The message appears in the backend terminal
+and its status appears in the dashboard. No message leaves your machine.
+The demo does not run scheduled jobs or contact an AI provider.
+
+To run the authenticated workflow tests with the virtual environment activated:
+
+```bash
+cd backend
+python manage.py test --settings=core.demo_settings
+```
+
+The frontend uses same-origin API and WebSocket routes through Vite or Nginx.
+For a separate backend or proxy, set `VITE_API_URL` and `VITE_WS_URL` **before**
+starting Vite or building the frontend. Keep the demo servers on loopback.
 
 ---
 
-## 🐳 Docker Deployment (Recommended)
+## Docker setup for local integration testing
 
 ```bash
 cp .env.example .env
@@ -99,6 +95,16 @@ docker-compose up --build -d
 docker-compose logs -f backend
 docker-compose logs -f celery_worker
 ```
+
+Keep this setup on a trusted local machine and use fictional contact data.
+The notification socket requires an allowed browser origin and a valid staff
+access token. This does not make the app production-ready: review REST access
+roles, media access, HTTPS, secret management and delivery integrations before
+any hosted rollout. This branch does not validate live delivery or scheduled jobs.
+If you made a database using `migrate --run-syncdb` on an older revision,
+back it up and check that its Student and Email tables match the new
+initial migrations before using Django's `migrate --fake-initial`. The
+isolated demo database does not need this step.
 
 Services:
 - Frontend: http://localhost:3000
@@ -245,7 +251,12 @@ task_id, sent_at, created_at, updated_at
 
 ## 🔌 WebSocket
 
-Real-time notifications stream to the admin dashboard via WebSocket:
+Real-time notifications stream only to authorised staff. The originating host
+must be in `ALLOWED_HOSTS` (no wildcard). The frontend offers the app protocol
+`mailflow.notifications` and its JWT access token as a separate subprotocol;
+the server selects only the app protocol. Use HTTPS/WSS outside loopback and
+do not log the protocol request header. Expired tokens stop receiving events;
+sign in again to restore the connection. The local endpoint is:
 ```
 ws://localhost:8000/ws/notifications/
 ```
@@ -289,6 +300,6 @@ SENDGRID_API_KEY=...        # Alternative to SMTP
 - ✅ **Bulk CSV import** (CSV + XLSX support)
 - ✅ **Email tracking** with full log and analytics
 - ✅ **CSV export** of email logs
-- ✅ **Role-based auth** via JWT
+- ✅ **JWT authentication** with a staff-only notification stream
 - ✅ **Docker** compose for one-command deployment
 - ✅ **Django Admin** with all models registered

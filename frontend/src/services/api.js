@@ -3,19 +3,21 @@
  * All backend communication happens here
  */
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+export const API = import.meta.env.VITE_API_URL || "/api";
 
-export const fetchJSON = async (url, opts = {}) => {
+export const fetchJSON = async (url, { headers: customHeaders, ...opts } = {}) => {
   const token = localStorage.getItem("token");
-  const res = await fetch(`${API}${url}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...opts.headers,
-    },
-    ...opts,
-  });
+  const headers = new Headers(customHeaders);
+  if (!(opts.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API}${url}`, { ...opts, headers });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (res.status === 204 || res.status === 205) return null;
   return res.json();
 };
 
