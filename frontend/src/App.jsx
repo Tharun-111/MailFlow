@@ -1,23 +1,7 @@
 // App.jsx — Email Automation System — Main Application
 import { useState, useEffect, useRef, useCallback } from "react";
 
-// ─── API Base ─────────────────────────────────────────────────────────────
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8000/ws";
-
-const fetchJSON = async (url, opts = {}) => {
-  const token = localStorage.getItem("token");
-  const res = await fetch(`${API}${url}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...opts.headers,
-    },
-    ...opts,
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-};
+import { demoFetch as fetchJSON, demoCsv } from "./demo-api.js";
 
 // ─── Email Types ──────────────────────────────────────────────────────────
 const EMAIL_TYPES = [
@@ -190,7 +174,7 @@ const PAGES = [
   { id: "dashboard",  label: "Dashboard",         icon: "▣" },
   { id: "students",   label: "Students",           icon: "👥" },
   { id: "templates",  label: "Email Templates",    icon: "✉" },
-  { id: "trigger",    label: "Send Emails",        icon: "🚀" },
+  { id: "trigger",    label: "Simulate Emails",        icon: "🚀" },
   { id: "logs",       label: "Email Logs",         icon: "📊" },
 ];
 
@@ -293,17 +277,17 @@ const DashboardPage = () => {
       </div>
 
       {/* Email stats */}
-      <p style={{ fontSize: "12px", fontWeight: 700, color: "#9ca3af", letterSpacing: "0.08em", textTransform: "uppercase", margin: "0 0 12px" }}>Email Performance</p>
+      <p style={{ fontSize: "12px", fontWeight: 700, color: "#9ca3af", letterSpacing: "0.08em", textTransform: "uppercase", margin: "0 0 12px" }}>Simulated Performance</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "16px", marginBottom: "28px" }}>
-        <StatCard label="Total Sent" value={logStats?.total || 0} icon="✉" color="#6366f1" />
-        <StatCard label="Success Rate" value={`${logStats?.success_rate || 0}%`} icon="✓" color="#10b981" sub={`${logStats?.sent || 0} delivered`} />
+        <StatCard label="Simulated Records" value={logStats?.total || 0} icon="✉" color="#6366f1" />
+        <StatCard label="Success Rate" value={`${logStats?.success_rate || 0}%`} icon="✓" color="#10b981" sub={`${logStats?.sent || 0} simulated`} />
         <StatCard label="Failed" value={logStats?.failed || 0} icon="✗" color="#ef4444" />
         <StatCard label="Last 7 Days" value={logStats?.last_7_days || 0} icon="📅" color="#0ea5e9" />
       </div>
 
       {/* Trend chart */}
       <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: "12px", padding: "24px", marginBottom: "24px" }}>
-        <p style={{ margin: "0 0 20px", fontSize: "14px", fontWeight: 700, color: "#374151" }}>14-Day Email Trend</p>
+        <p style={{ margin: "0 0 20px", fontSize: "14px", fontWeight: 700, color: "#374151" }}>Simulated Email Activity</p>
         {trend.length > 0 ? (
           <div style={{ display: "flex", alignItems: "flex-end", gap: "4px", height: "120px" }}>
             {trend.map((d, i) => (
@@ -399,23 +383,7 @@ const StudentsPage = () => {
     } catch (e) { toast("Delete failed", "error"); }
   };
 
-  const handleCSV = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    const token = localStorage.getItem("token");
-    try {
-      const res = await fetch(`${API}/students/bulk_import/`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: fd,
-      });
-      const data = await res.json();
-      toast(`Imported: ${data.created} created, ${data.updated} updated`);
-      load();
-    } catch (e) { toast("CSV import failed", "error"); }
-  };
+  const handleCSV = () => toast("CSV upload disabled in the public demo. Use fictional sample records.", "error");
 
   return (
     <div>
@@ -425,7 +393,7 @@ const StudentsPage = () => {
           <p style={{ margin: 0, color: "#6b7280", fontSize: "14px" }}>{total} total students</p>
         </div>
         <div style={{ display: "flex", gap: "10px" }}>
-          <Button variant="ghost" size="sm" onClick={() => fileRef.current.click()}>📁 Import CSV</Button>
+          <Button variant="ghost" size="sm" disabled>📁 Import CSV (disabled)</Button>
           <input ref={fileRef} type="file" accept=".csv,.xlsx" style={{ display: "none" }} onChange={handleCSV} />
           <Button size="sm" onClick={() => { setForm({}); setModal("edit"); }}>+ Add Student</Button>
         </div>
@@ -636,7 +604,7 @@ const TemplatesPage = () => {
             {selected.ai_suggested_body && (
               <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "10px", padding: "16px", marginBottom: "16px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                  <p style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "#166534" }}>✨ AI Suggested Improvement</p>
+                  <p style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "#166534" }}>✨ Offline example suggestion</p>
                   <Button size="sm" variant="success" onClick={() => setSelected(s => ({...s, body: s.ai_suggested_body, ai_suggested_body: ""}))}>Apply</Button>
                 </div>
                 <pre style={{ fontSize: "12px", whiteSpace: "pre-wrap", color: "#166534", margin: 0 }}>{selected.ai_suggested_body}</pre>
@@ -647,7 +615,7 @@ const TemplatesPage = () => {
               <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "20px" }}>
                 <p style={{ margin: "0 0 8px", fontSize: "13px", fontWeight: 700, color: "#374151" }}>Preview</p>
                 <p style={{ margin: "0 0 12px", fontSize: "13px", fontWeight: 600, color: "#6366f1" }}>Subject: {preview.subject}</p>
-                <div style={{ fontSize: "14px", color: "#374151", lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: preview.body }} />
+                <div style={{ fontSize: "14px", color: "#374151", lineHeight: 1.6 }} >{preview.body}</div>
               </div>
             )}
           </div>
@@ -683,7 +651,7 @@ const TriggerPage = () => {
         body: JSON.stringify({ student_id: parseInt(studentId), email_type: emailType, attach_pdf: attachPdf }),
       });
       setResult({ success: true, message: data.message, task_id: data.task_id });
-      toast("Email queued successfully!");
+      toast("Simulation recorded!");
     } catch (e) { toast("Send failed: " + e.message, "error"); }
     setSending(false);
   };
@@ -708,7 +676,7 @@ const TriggerPage = () => {
     try {
       const data = await fetchJSON(`/emails/trigger/ai_feedback/${studentId}/`);
       setAiFeedback(data.feedback);
-      toast("AI feedback generated!");
+      toast("Sample feedback shown!");
     } catch (e) { toast("AI feedback failed", "error"); }
     setAiLoading(false);
   };
@@ -717,7 +685,7 @@ const TriggerPage = () => {
 
   return (
     <div>
-      <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: 700, color: "#111827" }}>Send Emails</h1>
+      <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: 700, color: "#111827" }}>Simulate Emails</h1>
       <p style={{ margin: "0 0 24px", color: "#6b7280", fontSize: "14px" }}>Trigger email campaigns individually or in bulk</p>
 
       {/* Mode toggle */}
@@ -747,11 +715,11 @@ const TriggerPage = () => {
               {studentId && (
                 <div style={{ marginBottom: "16px" }}>
                   <Button size="sm" variant="ghost" onClick={generateAIFeedback} disabled={aiLoading}>
-                    {aiLoading ? "⟳ Generating..." : "✨ Generate AI Feedback"}
+                    {aiLoading ? "⟳ Generating..." : "✨ Show offline feedback example"}
                   </Button>
                   {aiFeedback && (
                     <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "8px", padding: "12px", marginTop: "10px" }}>
-                      <p style={{ margin: "0 0 4px", fontSize: "12px", fontWeight: 700, color: "#166534" }}>AI-Generated Feedback</p>
+                      <p style={{ margin: "0 0 4px", fontSize: "12px", fontWeight: 700, color: "#166534" }}>Offline example feedback</p>
                       <p style={{ margin: 0, fontSize: "13px", color: "#166534" }}>{aiFeedback}</p>
                     </div>
                   )}
@@ -796,7 +764,7 @@ const TriggerPage = () => {
           )}
 
           <Button onClick={mode === "single" ? sendSingle : sendBulk} disabled={sending} style={{ width: "100%", justifyContent: "center" }}>
-            {sending ? "⟳ Sending..." : `🚀 ${mode === "single" ? "Send Email" : "Send to Group"}`}
+            {sending ? "⟳ Sending..." : `🚀 ${mode === "single" ? "Simulate Email" : "Simulate Group"}`}
           </Button>
         </div>
 
@@ -823,7 +791,7 @@ const TriggerPage = () => {
           {result && (
             <div style={{ background: result.success ? "#f0fdf4" : "#fef2f2", border: `1px solid ${result.success ? "#86efac" : "#fca5a5"}`, borderRadius: "12px", padding: "20px" }}>
               <p style={{ margin: "0 0 8px", fontWeight: 700, color: result.success ? "#166534" : "#dc2626" }}>
-                {result.success ? "✓ Email Queued!" : "✗ Failed"}
+                {result.success ? "✓ Simulation Recorded!" : "✗ Failed"}
               </p>
               <p style={{ margin: "0 0 8px", fontSize: "14px", color: result.success ? "#15803d" : "#dc2626" }}>{result.message}</p>
               {result.task_id && <p style={{ margin: 0, fontSize: "12px", color: "#9ca3af", fontFamily: "monospace" }}>Task ID: {result.task_id}</p>}
@@ -861,12 +829,12 @@ const LogsPage = () => {
   useEffect(() => { load(); }, [load]);
 
   const exportCSV = () => {
-    const token = localStorage.getItem("token");
-    const url = `${API}/logs/export_csv/`;
+    const url = URL.createObjectURL(new Blob([demoCsv()], {type:"text/csv"}));
     const a = document.createElement("a");
     a.href = url;
     a.download = "email_logs.csv";
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const STATUS_BADGE = {
@@ -965,19 +933,10 @@ const LoginPage = ({ onLogin }) => {
     e.preventDefault();
     if (!username || !password) { toast("Enter username and password", "error"); return; }
     setLoading(true);
-    try {
-      const res = await fetch(`${API}/auth/token/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      if (!res.ok) throw new Error("Invalid credentials");
-      const data = await res.json();
-      localStorage.setItem("token", data.access);
-      toast("✓ Login successful!");
+    if (username === "admin" && password === "admin123") {
       onLogin();
-    } catch (e) {
-      toast("Login failed: " + e.message, "error");
+    } else {
+      toast("Use the displayed fictional demo credentials.", "error");
     }
     setLoading(false);
   };
@@ -998,7 +957,7 @@ const LoginPage = ({ onLogin }) => {
             margin: "0 auto 16px"
           }}>✉</div>
           <h1 style={{ margin: "0 0 8px", fontSize: "24px", fontWeight: 700, color: "#111827" }}>MailFlow</h1>
-          <p style={{ margin: 0, color: "#6b7280", fontSize: "14px" }}>Email Automation System</p>
+          <p style={{ margin: 0, color: "#6b7280", fontSize: "14px" }}>Browser-local portfolio simulation. Do not enter real credentials or personal records.</p>
         </div>
 
         <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -1037,7 +996,7 @@ const LoginPage = ({ onLogin }) => {
 
 // ─── MAIN APP ──────────────────────────────────────────────────────────────
 export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"));
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [page, setPage] = useState("dashboard");
   const [notifications, setNotifications] = useState(0);
   const [wsStatus, setWsStatus] = useState("connecting");
@@ -1052,31 +1011,6 @@ export default function App() {
     );
   }
 
-  // WebSocket for real-time notifications
-  useEffect(() => {
-    const connect = () => {
-      try {
-        const ws = new WebSocket(`${WS_URL}/notifications/`);
-        ws.onopen = () => setWsStatus("connected");
-        ws.onmessage = (e) => {
-          const data = JSON.parse(e.data);
-          if (!data.success) setNotifications(n => n + 1);
-          toast(
-            `${data.success ? "✓" : "✗"} ${data.email_type} → ${data.student_name}`,
-            data.success ? "success" : "error"
-          );
-        };
-        ws.onclose = () => { setWsStatus("disconnected"); setTimeout(connect, 5000); };
-        ws.onerror = () => setWsStatus("error");
-        wsRef.current = ws;
-      } catch (e) {
-        setWsStatus("error");
-      }
-    };
-    connect();
-    return () => wsRef.current?.close();
-  }, []);
-
   const PAGES_MAP = {
     dashboard: DashboardPage,
     students:  StudentsPage,
@@ -1087,7 +1021,6 @@ export default function App() {
   const PageComp = PAGES_MAP[page] || DashboardPage;
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
     setIsLoggedIn(false);
     wsRef.current?.close();
     toast("✓ Logged out");
@@ -1107,9 +1040,9 @@ export default function App() {
 
       <main style={{ flex: 1, padding: "32px", overflowY: "auto" }}>
         {/* WS status bar */}
-        {wsStatus !== "connected" && (
+        {(
           <div style={{ background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: "8px", padding: "8px 16px", marginBottom: "16px", fontSize: "13px", color: "#92400e", display: "flex", alignItems: "center", gap: "8px" }}>
-            <span>⚠</span> WebSocket {wsStatus} — real-time notifications unavailable
+            <span>Portfolio simulation</span> · Fictional records only. No emails, PDFs, real credentials or AI data sent.
           </div>
         )}
         <PageComp />
