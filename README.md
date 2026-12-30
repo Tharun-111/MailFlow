@@ -292,3 +292,8 @@ SENDGRID_API_KEY=...        # Alternative to SMTP
 - ✅ **Role-based auth** via JWT
 - ✅ **Docker** compose for one-command deployment
 - ✅ **Django Admin** with all models registered
+
+
+## Browser-local portfolio sandbox
+
+The `portfolio-demo` branch intentionally uses fictional @example.test records, simulated delivery and in-memory data. No network-based sign-in, real AI, PDF attachment transmission, email sending, or uploaded CSV is enabled. Its Node regression test and static Vite build run before GitHub Pages publication.
